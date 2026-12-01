@@ -1,0 +1,14 @@
+{
+  "rules": [
+    {
+      "allowed": {
+        "origins": [
+          "https://hentaititties.com",
+          "https://www.hentaititties.com"
+        ],
+        "methods": ["GET", "HEAD"]
+      },
+      "maxAgeSeconds": 3600
+    }
+  ]
+}

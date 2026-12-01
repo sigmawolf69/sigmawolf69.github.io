@@ -12,8 +12,9 @@
   ],
   "vars": {
     "PUBLIC_BASE_URL": "https://www.hentaititties.com",
-    "IMAGE_PREFIX": "gallery/images",
-    "SELECTION_KEY": "gallery/random-media-20-v2.json",
+    "IMAGE_PREFIX": "socialupload",
+    "MANIFEST_KEY": "socialupload/manifest.json",
+    "SELECTION_KEY": "socialupload/random-media.json",
     "ALLOWED_ORIGIN": "*",
   },
   "triggers": {

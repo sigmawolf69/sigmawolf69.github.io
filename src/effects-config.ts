@@ -10,9 +10,9 @@ export type StartSound = {
 
 // Add images placed in public/click-effects to this list. One is chosen per click.
 export const clickEffectSprites = [
-  "/click-effects/water.svg",
-  "/click-effects/fire.svg",
-  "/click-effects/spark.svg",
+  // "/click-effects/water.svg",
+  // "/click-effects/fire.svg",
+  // "/click-effects/spark.svg",
 ];
 
 // Put .mp3, .wav, or .ogg files in public/sounds and list them here.

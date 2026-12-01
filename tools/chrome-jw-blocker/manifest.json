@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "JW iframe request blocker",
+  "version": "1.0.0",
+  "description": "Blocks selected JW Player telemetry, entitlement, and advertising resources, including requests made inside cross-origin iframes.",
+  "permissions": ["declarativeNetRequest"],
+  "host_permissions": [
+    "*://prd.jwpltx.com/*",
+    "*://entitlements.jwplayer.com/*",
+    "*://ssl.p.jwpcdn.com/*"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "jw_block_rules",
+        "enabled": true,
+        "path": "rules.json"
+      }
+    ]
+  }
+}

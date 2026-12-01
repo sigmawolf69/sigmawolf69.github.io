@@ -3163,6 +3163,10 @@ footer {
 .image-card > a {
   display: block;
 }
+.image-card > .image-card-wobble {
+  display: inline-flex;
+  margin: 0 13px 12px;
+}
 .image-card img {
   display: block;
   width: 100%;
@@ -3385,6 +3389,19 @@ footer {
   font-size: 11px;
   text-align: center;
 }
+.gallery-fullscreen-status {
+  position: absolute;
+  z-index: 4;
+  top: 8px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #18181b;
+  color: white;
+  transform: translateX(-50%);
+}
 .slide-arrow {
   position: absolute;
   z-index: 2;
@@ -3426,15 +3443,21 @@ footer {
     border-radius: 12px;
   }
   .gallery-video-controls button {
-    width: 34px;
-    height: 34px;
+    width: 44px;
+    height: 44px;
+  }
+  .gallery-video-controls input[type="range"] {
+    height: 44px;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 100% 4px;
   }
   .gallery-video-time {
     display: none;
   }
   .slide-arrow {
-    width: 40px !important;
-    height: 40px !important;
+    width: 44px !important;
+    height: 44px !important;
   }
   .slide-previous {
     left: 8px;
@@ -3448,5 +3471,46 @@ footer {
   }
   .slideshow-actions a {
     width: 100%;
+  }
+}
+
+@media (max-width: 760px) {
+  .header-actions > button,
+  .mobile-nav-title > button,
+  .carousel-heading .carousel-buttons > button,
+  .header .clear-search {
+    width: 44px;
+    height: 44px;
+    touch-action: manipulation;
+  }
+  .carousel-heading .carousel-buttons > button {
+    margin-left: 0;
+  }
+  .header .search-input-wrap input {
+    padding-right: 49px;
+  }
+  .nav.open {
+    max-height: calc(100dvh - 20px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .carousel-heading {
+    height: auto;
+    min-height: 62px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .section-actions {
+    flex-wrap: wrap;
+  }
+}
+
+@media (hover: none) {
+  .header-actions > button:hover,
+  .carousel-heading .carousel-buttons > button:hover {
+    transform: none;
+  }
+  .slide-arrow:hover {
+    transform: translateY(-50%) !important;
   }
 }

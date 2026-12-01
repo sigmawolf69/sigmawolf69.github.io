@@ -8,7 +8,9 @@
       { "label": "Categories", "path": "/categories" },
       { "label": "Brands", "path": "/brands" },
       { "label": "Random", "path": "/random" },
-      { "label": "Photo Blur", "path": "/blurshield" }
+      { "label": "Photos", "path": "/images" },
+      { "label": "Photo Blur", "path": "/blurshield" },
+      { "label": "Photo Jiggle", "path": "/jiggle" }
     ]
   },
   "home": {
@@ -41,7 +43,7 @@
   },
   "directory": { "description": "Browse the complete library" },
   "gallery": {
-    "heading": "Images",
+    "heading": "Photos",
     "countSuffix": "images in the gallery",
     "imageLabel": "Gallery image",
     "openSupport": "Open Patreon",
@@ -64,6 +66,7 @@
   },
   "links": {
     "galleryApi": "https://random-gallery-api.hentaititties.workers.dev/",
+    "photoManifest": "https://www.hentaititties.com/socialupload/manifest.json",
     "videosJson": "https://www.hentaititties.com/videos.json",
     "patreon": "https://www.patreon.com/c/simpwolf69"
   },

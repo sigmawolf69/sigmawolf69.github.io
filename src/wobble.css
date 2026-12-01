@@ -1,0 +1,362 @@
+.wobble-page {
+  --jiggle-accent: #6c42cc;
+  --jiggle-on-accent: #fff;
+  --jiggle-surface: #fff;
+  --jiggle-inset: #f4f0fb;
+  --jiggle-line: #e3daee;
+  --jiggle-muted: #655d71;
+  max-width: 1320px;
+}
+
+.dark .wobble-page {
+  --jiggle-accent: #c5abff;
+  --jiggle-on-accent: #24153e;
+  --jiggle-surface: #16131e;
+  --jiggle-inset: #211a2e;
+  --jiggle-line: #352a45;
+  --jiggle-muted: #b6aac8;
+}
+
+.wobble-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid var(--jiggle-line);
+  border-radius: 22px;
+  background: linear-gradient(110deg, var(--jiggle-inset), var(--jiggle-surface) 75%);
+}
+
+.wobble-heading h1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 8px;
+  font-size: clamp(1.8rem, 5vw, 2.7rem);
+  font-weight: 750;
+  letter-spacing: -0.045em;
+}
+
+.wobble-heading p,
+.wobble-privacy {
+  color: var(--jiggle-muted);
+}
+
+.wobble-mark {
+  display: inline-grid;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--jiggle-line);
+  border-radius: 13px;
+  background: var(--jiggle-inset);
+  color: var(--jiggle-accent);
+}
+
+.wobble-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 320px);
+  align-items: start;
+  gap: 16px;
+}
+
+.wobble-source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wobble-gallery {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  margin-bottom: 16px;
+  padding: 12px;
+  border: 1px solid var(--jiggle-line);
+  border-radius: 16px;
+  background: var(--jiggle-surface);
+}
+
+.wobble-gallery button {
+  flex: 0 0 112px;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--jiggle-line);
+  border-radius: 10px;
+  background: var(--jiggle-inset);
+  cursor: pointer;
+}
+
+.wobble-gallery button[aria-pressed="true"] {
+  border-color: var(--jiggle-accent);
+}
+
+.wobble-gallery img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.wobble-gallery span {
+  display: block;
+  overflow: hidden;
+  padding: 6px;
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wobble-preview,
+.wobble-panel {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--jiggle-line);
+  border-radius: 20px;
+  background: var(--jiggle-surface);
+}
+
+.wobble-preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 16px;
+  font-size: 0.85rem;
+}
+
+.wobble-preview-bar span {
+  overflow: hidden;
+  color: var(--jiggle-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wobble-panel {
+  padding: 18px;
+}
+
+.wobble-panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 18px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.wobble-panel h2 svg {
+  width: 17px;
+  color: var(--jiggle-accent);
+}
+
+.wobble-area {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  margin-bottom: 10px;
+  font-size: 0.875rem;
+}
+
+.wobble-area span {
+  display: flex;
+  justify-content: space-between;
+}
+
+.wobble-area input {
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--jiggle-accent);
+}
+
+.wobble-area strong {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--jiggle-inset);
+  color: var(--jiggle-accent);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.wobble-presets {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 0.875rem;
+}
+
+.wobble-presets legend {
+  margin-bottom: 8px;
+}
+
+.wobble-presets > div {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--jiggle-line);
+  border-radius: 12px;
+  background: var(--jiggle-inset);
+}
+
+.wobble-presets label {
+  position: relative;
+}
+
+.wobble-presets input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.wobble-presets span {
+  display: grid;
+  min-height: 44px;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--jiggle-muted);
+  font-weight: 650;
+}
+
+.wobble-presets input:checked + span {
+  background: var(--jiggle-accent);
+  color: var(--jiggle-on-accent);
+}
+
+.wobble-presets input:focus-visible + span {
+  outline: 2px solid var(--jiggle-accent);
+  outline-offset: 2px;
+}
+
+.wobble-presets:disabled {
+  opacity: 0.65;
+}
+
+.wobble-stage {
+  display: grid;
+  min-height: min(58vh, 460px);
+  place-items: center;
+  padding: 16px;
+  border-block: 1px solid var(--jiggle-line);
+  background-color: var(--jiggle-inset);
+  background-image: radial-gradient(var(--jiggle-line) 1px, transparent 1px);
+  background-size: 16px 16px;
+  text-align: center;
+}
+
+.wobble-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  max-width: 28ch;
+  color: var(--jiggle-muted);
+}
+
+.wobble-stage canvas:not([hidden]) {
+  border-radius: 12px;
+  box-shadow: 0 12px 36px #160b292b;
+}
+
+.inline-jiggle {
+  display: grid;
+  width: 100%;
+  place-items: center;
+}
+
+.wobble-stage canvas:not([hidden]),
+.inline-jiggle canvas:not([hidden]) {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 72vh;
+  cursor: grab;
+  touch-action: none;
+}
+
+.wobble-stage canvas.is-grabbing,
+.inline-jiggle canvas.is-grabbing {
+  cursor: grabbing;
+}
+
+.wobble-stage canvas.is-painting {
+  cursor: crosshair;
+}
+
+.wobble-paint-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--jiggle-line);
+}
+
+.wobble-page button {
+  min-height: 44px;
+}
+
+.wobble-paint-controls button {
+  flex: 1 1 auto;
+}
+
+.wobble-paint-controls button:first-child {
+  flex-basis: 100%;
+}
+
+.wobble-page .wobble-primary {
+  background: var(--jiggle-accent);
+  color: var(--jiggle-on-accent);
+}
+
+.wobble-page .wobble-primary:hover {
+  background: color-mix(in srgb, var(--jiggle-accent), var(--jiggle-on-accent) 10%);
+}
+
+.wobble-paint-controls p {
+  width: 100%;
+  color: var(--muted-foreground);
+}
+
+.wobble-privacy {
+  margin: 0;
+  padding: 10px 16px;
+  font-size: 0.8rem;
+}
+
+.wobble-feedback {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--jiggle-inset);
+  color: var(--jiggle-muted);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 760px) {
+  .wobble-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wobble-stage {
+    min-height: min(38vh, 320px);
+    padding: 10px;
+  }
+
+  .wobble-stage canvas:not([hidden]) {
+    max-height: 48vh;
+  }
+}

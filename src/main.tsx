@@ -26,6 +26,8 @@ import {
 } from "@/components/ui/pagination";
 import {
   Check,
+  ChevronLeft,
+  ChevronRight,
   ChevronsUpDown,
   Maximize2,
   Menu as MenuIcon,
@@ -64,6 +66,8 @@ import siteContent from "@/site-content.json";
 import adsConfig from "@/ads-config.json";
 
 const BlurShield = lazy(() => import("@/features/blurshield/BlurShield"));
+const WobblePage = lazy(() => import("./WobblePage"));
+const InlineJiggle = lazy(() => import("./WobblePage").then((module) => ({ default: module.InlineJiggle })));
 
 declare global {
   interface Window {
@@ -282,7 +286,7 @@ function useGalleryImages() {
       const cached = JSON.parse(
         localStorage.getItem(GALLERY_CACHE_KEY) || "null",
       ) as { images?: GalleryImage[] } | null;
-      return cached?.images?.length ? cached.images : localGalleryImages;
+      return Array.isArray(cached?.images) ? cached.images : localGalleryImages;
     } catch {
       return localGalleryImages;
     }
@@ -305,7 +309,8 @@ function useGalleryImages() {
             type?: "image" | "video";
           }>;
         }) => {
-          const remote = (manifest.images || [])
+          if (!Array.isArray(manifest.images)) return;
+          const remote = manifest.images
             .filter((item) => item.slug && item.url)
             .map((item) => ({
               slug: item.slug!,
@@ -317,13 +322,11 @@ function useGalleryImages() {
                   ? ("video" as const)
                   : ("image" as const),
             }));
-          if (remote.length) {
-            setImages(remote);
-            localStorage.setItem(
-              GALLERY_CACHE_KEY,
-              JSON.stringify({ images: remote }),
-            );
-          }
+          setImages(remote);
+          localStorage.setItem(
+            GALLERY_CACHE_KEY,
+            JSON.stringify({ images: remote }),
+          );
         },
       )
       .catch(() => undefined);
@@ -331,6 +334,72 @@ function useGalleryImages() {
   }, []);
   return images;
 }
+
+type PhotoFeedEntry = { slug: string; title: string; url: string; type: string };
+
+async function loadAllPhotos(signal: AbortSignal): Promise<PhotoFeedEntry[]> {
+  async function readJson(url: URL | string) {
+    const response = await fetch(url, { signal });
+    if (!response.ok) throw new Error(`Photo feed returned HTTP ${response.status}`);
+    return response.json();
+  }
+
+  async function readImages(url: URL) {
+    const { images } = await readJson(url);
+    if (!Array.isArray(images)) throw new Error("Invalid photo feed");
+    return images;
+  }
+
+  const worker = new URL(GALLERY_MANIFEST_URL, location.href);
+  const images = await readImages(new URL("/photos", worker)).catch(async () => {
+    signal.throwIfAborted();
+    try {
+      const { folders }: {
+        folders: Record<"sfw" | "nsfw", Array<{ media?: PhotoFeedEntry }>>;
+      } = await readJson(siteContent.links.photoManifest);
+      return [...folders.sfw, ...folders.nsfw].map(({ media }) => media);
+    } catch {
+      signal.throwIfAborted();
+      return readImages(new URL("/", worker));
+    }
+  });
+  return images.filter((image: PhotoFeedEntry | null | undefined) =>
+    image?.type === "image" && typeof image.slug === "string" && typeof image.url === "string");
+}
+
+function useAllPhotos(enabled: boolean) {
+  const [photos, setPhotos] = useState<GalleryImage[]>();
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!enabled || photos) return;
+    const controller = new AbortController();
+    setFailed(false);
+    loadAllPhotos(controller.signal)
+      .then((images) => {
+        if (controller.signal.aborted) return;
+        const shuffled: GalleryImage[] = images.map(({ slug, title, url }) => ({
+          slug,
+          title,
+          src: url,
+          type: "image",
+        }));
+        for (let index = shuffled.length - 1; index > 0; index--) {
+          const target = Math.floor(Math.random() * (index + 1));
+          [shuffled[index], shuffled[target]] = [shuffled[target], shuffled[index]];
+        }
+        setPhotos(shuffled);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      });
+
+    return () => controller.abort();
+  }, [enabled, photos]);
+
+  return { photos, failed };
+}
+
 const tagCounts = new Map<string, number>(),
   brandCounts = new Map<string, number>();
 videos.forEach((v) => {
@@ -854,6 +923,10 @@ function useRoute() {
     const actual = current.pathname.replace(/\/+$/, "") || "/";
     const noAds = actual === "/noads" || actual.startsWith("/noads/");
     const path = noAds ? actual.slice(6) || "/" : actual;
+    if (path === "/wobble") {
+      history.replaceState(history.state, "", `${noAds ? "/noads" : ""}/jiggle${current.search}${current.hash}`);
+      return { path: "/jiggle", params: current.searchParams, noAds };
+    }
     return { path, params: current.searchParams, noAds };
   };
   const [route, setRoute] = useState(read);
@@ -1164,7 +1237,8 @@ function Header({
             variant="ghost"
             size="icon"
             className="menu"
-            onClick={() => setOpen(!open)}
+            onClick={() => setOpen((value) => !value)}
+            aria-expanded={open}
             aria-label={open ? "Close menu" : "Open menu"}
           >
             {open ? <X /> : <MenuIcon />}
@@ -1211,6 +1285,9 @@ function Seo({ route }: { route: Route }) {
       title = "BlurShield — Free private photo blur and redaction tool";
       description =
         "Blur, pixelate, or cover sensitive areas in photos privately in your browser. Batch edit images and download them without uploading files.";
+    } else if (route.path === "/jiggle") {
+      title = "Photo Jiggle - Interactive image effect";
+      description = "Pull and stretch a photo, then watch it spring back. Open a gallery image or choose a photo from your device.";
     } else if (video) {
       title = `${video.title} — Watch in ${video.quality || "HD"}`;
       description = (
@@ -1464,7 +1541,7 @@ function Carousel({
               onClick={() => move(-1)}
               aria-label={`Previous ${title}`}
             >
-              ‹
+              <ChevronLeft aria-hidden="true" />
             </Button>
             <Button
               variant="outline"
@@ -1472,7 +1549,7 @@ function Carousel({
               onClick={() => move(1)}
               aria-label={`Next ${title}`}
             >
-              ›
+              <ChevronRight aria-hidden="true" />
             </Button>
           </span>
         </div>
@@ -1516,21 +1593,21 @@ function DirectoryCarousel({
               variant="outline"
               size="icon"
               onClick={() =>
-                rail.current?.scrollBy({ left: -700, behavior: "smooth" })
+                rail.current?.scrollBy({ left: -rail.current.clientWidth * 0.8, behavior: "smooth" })
               }
               aria-label={`Previous ${title}`}
             >
-              ‹
+              <ChevronLeft aria-hidden="true" />
             </Button>
             <Button
               variant="outline"
               size="icon"
               onClick={() =>
-                rail.current?.scrollBy({ left: 700, behavior: "smooth" })
+                rail.current?.scrollBy({ left: rail.current.clientWidth * 0.8, behavior: "smooth" })
               }
               aria-label={`Next ${title}`}
             >
-              ›
+              <ChevronRight aria-hidden="true" />
             </Button>
           </span>
         </div>
@@ -1550,6 +1627,25 @@ function DirectoryCarousel({
         ))}
       </div>
     </section>
+  );
+}
+
+function WobbleLink({
+  image,
+  navigate,
+  className,
+}: {
+  image: GalleryImage;
+  navigate: (href: string) => void;
+  className?: string;
+}) {
+  if (image.type !== "image") return null;
+  return (
+    <Button asChild variant="outline" size="sm" className={className}>
+      <Link href={`/jiggle?image=${encodeURIComponent(image.slug)}`} navigate={navigate}>
+        Jiggle
+      </Link>
+    </Button>
   );
 }
 
@@ -1583,21 +1679,21 @@ function ImageCarousel({
               variant="outline"
               size="icon"
               onClick={() =>
-                rail.current?.scrollBy({ left: -700, behavior: "smooth" })
+                rail.current?.scrollBy({ left: -rail.current.clientWidth * 0.8, behavior: "smooth" })
               }
               aria-label="Previous images"
             >
-              ‹
+              <ChevronLeft aria-hidden="true" />
             </Button>
             <Button
               variant="outline"
               size="icon"
               onClick={() =>
-                rail.current?.scrollBy({ left: 700, behavior: "smooth" })
+                rail.current?.scrollBy({ left: rail.current.clientWidth * 0.8, behavior: "smooth" })
               }
               aria-label="Next images"
             >
-              ›
+              <ChevronRight aria-hidden="true" />
             </Button>
           </span>
         </div>
@@ -1629,6 +1725,7 @@ function ImageCarousel({
               )}
               <strong>{image.title}</strong>
             </Link>
+            <WobbleLink image={image} navigate={navigate} className="image-card-wobble" />
           </motion.div>
         ))}
       </div>
@@ -1638,19 +1735,24 @@ function ImageCarousel({
 
 function ImagesPage({
   images,
+  loading,
+  failed,
   navigate,
 }: {
-  images: GalleryImage[];
+  images?: GalleryImage[];
+  loading: boolean;
+  failed: boolean;
   navigate: (href: string) => void;
 }) {
+  const [visibleCount, setVisibleCount] = useState(60);
   return (
     <main className="content images-page">
       <div className="search-title">
         <div>
           <h1>{siteContent.gallery.heading}</h1>
-          <p>
-            {images.length} {siteContent.gallery.countSuffix}
-          </p>
+          {images && (
+            <p>{images.length} {siteContent.gallery.countSuffix}</p>
+          )}
         </div>
         <Button asChild variant="outline" className="gallery-support-link">
           <a href={PATREON_URL} target="_blank" rel="noreferrer">
@@ -1658,8 +1760,16 @@ function ImagesPage({
           </a>
         </Button>
       </div>
+      {loading && <p role="status">Loading photos…</p>}
+      {failed && (
+        <p role="status">
+          {images?.length
+            ? "The photo feed is temporarily unavailable. Showing available photos."
+            : "Photos are temporarily unavailable."}
+        </p>
+      )}
       <div className="image-grid">
-        {images.map((image) => (
+        {images?.slice(0, visibleCount).map((image) => (
           <motion.div
             className="image-card"
             key={image.slug}
@@ -1685,9 +1795,15 @@ function ImagesPage({
               )}
               <strong>{image.title}</strong>
             </Link>
+            <WobbleLink image={image} navigate={navigate} className="image-card-wobble" />
           </motion.div>
         ))}
       </div>
+      {images && images.length > visibleCount && (
+        <Button variant="outline" onClick={() => setVisibleCount((count) => count + 60)}>
+          Load more photos
+        </Button>
+      )}
     </main>
   );
 }
@@ -1695,10 +1811,32 @@ function ImagesPage({
 function GalleryVideoPlayer({ media }: { media: GalleryImage }) {
   const player = useRef<HTMLDivElement>(null),
     video = useRef<HTMLVideoElement>(null),
-    [playing, setPlaying] = useState(true),
+    [playing, setPlaying] = useState(false),
     [muted, setMuted] = useState(true),
     [current, setCurrent] = useState(0),
     [duration, setDuration] = useState(0);
+  const [fullscreenError, setFullscreenError] = useState(false);
+  const enterFullscreen = async () => {
+    const clip = video.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
+    setFullscreenError(false);
+    try {
+      if (document.fullscreenEnabled && player.current?.requestFullscreen) {
+        await player.current.requestFullscreen();
+        return;
+      }
+    } catch {
+      // Try the browser's native video player if element fullscreen fails.
+    }
+    try {
+      if (clip?.webkitEnterFullscreen) {
+        clip.webkitEnterFullscreen();
+        return;
+      }
+    } catch {
+      // The browser can reject fullscreen before the video has loaded.
+    }
+    setFullscreenError(true);
+  };
   const togglePlayback = () => {
     if (!video.current) return;
     if (video.current.paused) video.current.play().catch(() => undefined);
@@ -1781,12 +1919,13 @@ function GalleryVideoPlayer({ media }: { media: GalleryImage }) {
           type="button"
           variant="ghost"
           size="icon"
-          onClick={() => player.current?.requestFullscreen?.()}
+          onClick={enterFullscreen}
           aria-label="View fullscreen"
         >
           <Maximize2 />
         </Button>
       </div>
+      {fullscreenError && <p className="gallery-fullscreen-status" role="status">Fullscreen is unavailable for this video.</p>}
     </motion.div>
   );
 }
@@ -1822,21 +1961,9 @@ function ImagePage({
           {image.type === "video" ? (
             <GalleryVideoPlayer key={image.slug} media={image} />
           ) : (
-            <a
-              href={PATREON_URL}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={`${siteContent.gallery.openSupport} in a new tab`}
-            >
-              <motion.img
-                key={image.slug}
-                src={image.src}
-                alt={image.title}
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.45, ease: "easeOut" }}
-              />
-            </a>
+            <Suspense fallback={<img src={image.src} alt={image.title} />}>
+              <InlineJiggle key={image.src} photo={image} />
+            </Suspense>
           )}
           {images.length > 1 && (
             <>
@@ -1848,7 +1975,7 @@ function ImagePage({
                 onClick={() => go(previous)}
                 aria-label={siteContent.gallery.previous}
               >
-                ‹
+                <ChevronLeft aria-hidden="true" />
               </Button>
               <Button
                 type="button"
@@ -1858,7 +1985,7 @@ function ImagePage({
                 onClick={() => go(next)}
                 aria-label={siteContent.gallery.next}
               >
-                ›
+                <ChevronRight aria-hidden="true" />
               </Button>
             </>
           )}
@@ -1871,6 +1998,7 @@ function ImagePage({
             <h1>{image.title}</h1>
           </div>
           <div className="slideshow-actions">
+            <WobbleLink image={image} navigate={navigate} />
             <Button asChild variant="outline">
               <a href={PATREON_URL} target="_blank" rel="noreferrer">
                 {siteContent.gallery.openSupport}
@@ -2441,6 +2569,10 @@ function App() {
   const [route, navigate] = useRoute(),
     reduced = useReducedMotion(),
     galleryImages = useGalleryImages();
+  const { photos, failed: photosFailed } = useAllPhotos(
+    route.path === "/images" || route.path.startsWith("/image/") ||
+      route.path === "/jiggle",
+  );
   useEffect(() => {
     const pointer = () =>
       document.documentElement.classList.add("using-pointer");
@@ -2472,12 +2604,39 @@ function App() {
       />
     ) : null;
   else if (route.path === "/images")
-    page = <ImagesPage images={galleryImages} navigate={navigate} />;
+    page = (
+      <ImagesPage
+        images={photos ?? (photosFailed ? galleryImages.filter((image) => image.type === "image") : undefined)}
+        loading={!photos && !photosFailed}
+        failed={photosFailed}
+        navigate={navigate}
+      />
+    );
+  else if (route.path === "/jiggle") {
+    const slug = route.params.get("image");
+    const photo = photos?.find((item) => item.slug === slug)
+      ?? galleryImages.find((item) => item.type === "image" && item.slug === slug)
+      ?? localGalleryImages.find((item) => item.type === "image" && item.slug === slug);
+    page = (
+      <Suspense fallback={<main className="content" role="status">Opening Photo Jiggle…</main>}>
+        {slug && !photo && !photos && !photosFailed
+          ? <main className="content" role="status">Loading photo…</main>
+          : <WobblePage
+              galleryPhoto={photo}
+              gallerySelected={slug !== null}
+              galleryPhotos={photos ?? galleryImages.filter((item) => item.type === "image")}
+            />}
+      </Suspense>
+    );
+  }
   else if (route.path.startsWith("/image/")) {
     const slug = decodeURIComponent(route.path.slice(7)),
-      image = galleryImages.find((item) => item.slug === slug);
+      fullPhoto = photos?.find((item) => item.slug === slug),
+      image = fullPhoto ?? galleryImages.find((item) => item.slug === slug);
     page = image ? (
-      <ImagePage image={image} images={galleryImages} navigate={navigate} />
+      <ImagePage image={image} images={fullPhoto && photos ? photos : galleryImages} navigate={navigate} />
+    ) : !photos && !photosFailed ? (
+      <main className="content" role="status">Loading photo…</main>
     ) : (
       <div className="empty">
         <h1>{siteContent.errors.image}</h1>

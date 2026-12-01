@@ -51,6 +51,8 @@ const fixed = [
   ["/categories", "weekly", "0.8"],
   ["/brands", "weekly", "0.8"],
   ["/blurshield", "monthly", "0.8"],
+  ["/images", "daily", "0.8"],
+  ["/jiggle", "monthly", "0.8"],
 ];
 const urls = fixed.map(
   ([path, frequency, priority]) =>
