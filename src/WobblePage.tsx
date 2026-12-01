@@ -1,4 +1,4 @@
-import { AudioLines, Download, ImagePlus, Paintbrush, RotateCcw, SlidersHorizontal, Upload } from "lucide-react";
+import { AudioLines, Download, ImagePlus, Maximize2, Minimize2, Paintbrush, RotateCcw, SlidersHorizontal, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import "./wobble.css";
@@ -522,6 +522,12 @@ export default function WobblePage({ galleryPhoto, gallerySelected, galleryPhoto
   const input = useRef<HTMLInputElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [file, setFile] = useState<File>();
+  const workspace = useRef<HTMLDialogElement>(null);
+  const fullscreenButton = useRef<HTMLButtonElement>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [inlineControls, setInlineControls] = useState(true);
+  const [fullscreenControls, setFullscreenControls] = useState(false);
+  const controlsOpen = fullscreen ? fullscreenControls : inlineControls;
   const [selectedPhoto, setSelectedPhoto] = useState<GalleryPhoto>();
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [fileError, setFileError] = useState("");
@@ -646,6 +652,20 @@ export default function WobblePage({ galleryPhoto, gallerySelected, galleryPhoto
   }
   const ready = !!title && status.source === sourceKey && status.state === "ready";
 
+  function toggleFullscreen() {
+    const dialog = workspace.current;
+    if (!dialog) return;
+    dialog.close();
+    if (fullscreen) {
+      dialog.show();
+    } else {
+      setFullscreenControls(false);
+      dialog.showModal();
+    }
+    setFullscreen(!fullscreen);
+    fullscreenButton.current?.focus({ preventScroll: true });
+  }
+
   return (
     <main className="content wobble-page" onDragOver={(event) => event.preventDefault()}
       onDrop={(event) => { event.preventDefault(); choose(event.dataTransfer.files[0]); }}>
@@ -689,11 +709,31 @@ export default function WobblePage({ galleryPhoto, gallerySelected, galleryPhoto
         )}
       </section>
       {fileError && <p className="wobble-feedback" role="alert">{fileError}</p>}
-      <div className="wobble-workspace">
+      <dialog ref={workspace} open aria-label="Photo Jiggle workspace"
+        className={`wobble-workspace${controlsOpen ? "" : " wobble-workspace-compact"}`}
+        onCancel={(event) => {
+          event.preventDefault();
+          if (fullscreen) toggleFullscreen();
+        }}>
         <section className="wobble-preview" aria-label="Photo preview">
           <div className="wobble-preview-bar">
             <strong>Preview</strong>
             {title && <span title={title}>{title}</span>}
+            <div className="wobble-preview-actions">
+              <Button type="button" variant="outline" aria-expanded={controlsOpen}
+                aria-controls="jiggle-control-panel"
+                onClick={() => fullscreen
+                  ? setFullscreenControls((open) => !open)
+                  : setInlineControls((open) => !open)}>
+                <SlidersHorizontal aria-hidden="true" /> Controls
+              </Button>
+              <Button ref={fullscreenButton} type="button" variant="outline" size="icon"
+                aria-label={fullscreen ? "Exit fullscreen preview" : "Open fullscreen preview"}
+                title={fullscreen ? "Exit fullscreen" : "Fullscreen"}
+                onClick={toggleFullscreen}>
+                {fullscreen ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
+              </Button>
+            </div>
           </div>
           <div className="wobble-stage">
             <canvas ref={canvas} hidden={!ready} role="img" aria-label={title} />
@@ -712,9 +752,8 @@ export default function WobblePage({ galleryPhoto, gallerySelected, galleryPhoto
               </div>
             )}
           </div>
-          <p className="wobble-privacy"> </p>
         </section>
-        <section className="wobble-panel" aria-labelledby="jiggle-controls">
+        <section id="jiggle-control-panel" className="wobble-panel" hidden={!controlsOpen} aria-labelledby="jiggle-controls">
           <h2 id="jiggle-controls"><SlidersHorizontal aria-hidden="true" /> Motion controls</h2>
           <label className="wobble-area">
             <span>Effect area <strong>{effectArea}%</strong></span>
@@ -822,7 +861,7 @@ export default function WobblePage({ galleryPhoto, gallerySelected, galleryPhoto
           )}
           {exportStatus && <p className="wobble-feedback" role="status">{exportStatus}</p>}
         </section>
-      </div>
+      </dialog>
     </main>
   );
 }

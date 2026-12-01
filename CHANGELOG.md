@@ -20,6 +20,7 @@ This inventory describes the current repository, including the unreleased change
 - Soft, Rubber, and Jelly presets with effect area, strength, and jiggle-time sliders. The browser remembers preferences.
 - Paint masking with adjustable brush size, eraser, undo, and clear. A single gesture moves the painted regions together.
 - Looping replay of the last gesture and video download in a browser-supported format. Export of remote gallery images depends on CORS. Local photos are processed on the device.
+- Fullscreen preview on phones and desktop, with a collapsible controls panel.
 
 ### BlurShield
 
@@ -41,6 +42,8 @@ This inventory describes the current repository, including the unreleased change
 - Standalone Android Jetpack Compose and iOS SwiftUI apps with bundled catalogs, native browsing, and embedded playback. Earlier static website pages remain in the repository.
 
 ## Unreleased
+
+- Added an edge-to-edge Photo Jiggle workspace that preserves the current photo, paint mask, and replay while toggling fullscreen. Controls start hidden in fullscreen and can be opened without leaving the preview.
 
 - A single tap or drag moves all painted regions together, including regions far apart. Soft brush edges still blend the motion into the photo. Replay and export use the same movement.
 - Added a dedicated photo editor with local file selection and gallery image shortcuts. Renamed it Photo Jiggle and moved it to `/jiggle`, with a redirect from `/wobble`.
