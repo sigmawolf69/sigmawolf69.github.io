@@ -1745,13 +1745,32 @@ function ImagesPage({
   navigate: (href: string) => void;
 }) {
   const [visibleCount, setVisibleCount] = useState(60);
+  const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
+  const searchablePhotos = useMemo(() => images?.map((image) => {
+    let filename = image.src.split(/[?#]/, 1)[0].split("/").at(-1) || "";
+    try {
+      filename = decodeURIComponent(filename);
+    } catch {
+      // A malformed URL escape is still searchable as written.
+    }
+    return { image, text: `${image.title} ${filename}`.toLowerCase().replace(/[-_]+/g, " ") };
+  }), [images]);
+  const terms = deferredQuery.toLowerCase().split(/[\s_-]+/).filter(Boolean);
+  const matches = searchablePhotos?.filter(({ text }) => terms.every((term) => text.includes(term)));
+  function search(value: string) {
+    setQuery(value);
+    setVisibleCount(60);
+  }
   return (
     <main className="content images-page">
       <div className="search-title">
         <div>
           <h1>{siteContent.gallery.heading}</h1>
           {images && (
-            <p>{images.length} {siteContent.gallery.countSuffix}</p>
+            <p aria-live="polite">{terms.length
+              ? `${matches?.length ?? 0} of ${images.length} photos`
+              : `${images.length} ${siteContent.gallery.countSuffix}`}</p>
           )}
         </div>
         <Button asChild variant="outline" className="gallery-support-link">
@@ -1759,6 +1778,11 @@ function ImagesPage({
             {siteContent.gallery.openSupport} <span>↗</span>
           </a>
         </Button>
+      </div>
+      <div className="photo-search" role="search" aria-label="Photos">
+        <Input type="search" aria-label="Search photos" placeholder="Search by title or filename"
+          value={query} onChange={(event) => search(event.currentTarget.value)} />
+        {query && <Button type="button" variant="outline" onClick={() => search("")}>Clear</Button>}
       </div>
       {loading && <p role="status">Loading photos…</p>}
       {failed && (
@@ -1768,8 +1792,9 @@ function ImagesPage({
             : "Photos are temporarily unavailable."}
         </p>
       )}
+      {terms.length > 0 && matches?.length === 0 && <p role="status">No photos match your search.</p>}
       <div className="image-grid">
-        {images?.slice(0, visibleCount).map((image) => (
+        {matches?.slice(0, visibleCount).map(({ image }) => (
           <motion.div
             className="image-card"
             key={image.slug}
@@ -1799,7 +1824,7 @@ function ImagesPage({
           </motion.div>
         ))}
       </div>
-      {images && images.length > visibleCount && (
+      {matches && matches.length > visibleCount && (
         <Button variant="outline" onClick={() => setVisibleCount((count) => count + 60)}>
           Load more photos
         </Button>

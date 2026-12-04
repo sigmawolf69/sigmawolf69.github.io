@@ -3186,6 +3186,16 @@ footer {
 .images-page {
   max-width: 1500px;
 }
+.photo-search {
+  display: flex;
+  gap: 8px;
+  max-width: 480px;
+  margin-block: 12px;
+}
+.photo-search input,
+.photo-search button {
+  min-height: 44px;
+}
 .image-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
