@@ -1,20 +1,20 @@
 .wobble-page {
-  --jiggle-accent: #6c42cc;
+  --jiggle-accent: #92400e;
   --jiggle-on-accent: #fff;
   --jiggle-surface: #fff;
-  --jiggle-inset: #f4f0fb;
-  --jiggle-line: #e3daee;
-  --jiggle-muted: #655d71;
+  --jiggle-inset: #fff7ed;
+  --jiggle-line: #eadccb;
+  --jiggle-muted: #655b51;
   max-width: 1320px;
 }
 
 .dark .wobble-page {
-  --jiggle-accent: #c5abff;
-  --jiggle-on-accent: #24153e;
-  --jiggle-surface: #16131e;
-  --jiggle-inset: #211a2e;
-  --jiggle-line: #352a45;
-  --jiggle-muted: #b6aac8;
+  --jiggle-accent: #f0b15a;
+  --jiggle-on-accent: #261609;
+  --jiggle-surface: #181513;
+  --jiggle-inset: #241c15;
+  --jiggle-line: #413226;
+  --jiggle-muted: #c5b5a4;
 }
 
 .wobble-heading {
@@ -22,9 +22,9 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 22px;
-  padding: clamp(16px, 3vw, 28px);
+  gap: 8px 14px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
   border: 1px solid var(--jiggle-line);
   border-radius: 22px;
   background: linear-gradient(110deg, var(--jiggle-inset), var(--jiggle-surface) 75%);
@@ -33,15 +33,29 @@
 .wobble-heading h1 {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin: 0 0 8px;
-  font-size: clamp(1.8rem, 5vw, 2.7rem);
+  gap: 8px;
+  margin: 0 0 3px;
+  font-size: clamp(1.125rem, 3vw, 1.5rem);
+  line-height: 1.2;
   font-weight: 750;
   letter-spacing: -0.045em;
 }
 
 .wobble-heading p {
   color: var(--jiggle-muted);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.wobble-heading .wobble-mark {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}
+
+.wobble-heading .wobble-mark svg {
+  width: 15px;
+  height: 15px;
 }
 
 .wobble-mark {
@@ -334,7 +348,7 @@ html:has(.wobble-workspace:modal) {
 
 .wobble-stage canvas:not([hidden]) {
   border-radius: 12px;
-  box-shadow: 0 12px 36px #160b292b;
+  box-shadow: 0 12px 36px #20150b2b;
 }
 
 .inline-jiggle {
@@ -435,5 +449,77 @@ html:has(.wobble-workspace:modal) {
   .wobble-workspace:modal .wobble-panel {
     max-height: 42dvh;
     padding: 12px 16px;
+  }
+}
+
+.wobble-preview-actions .wobble-fit-button,
+.wobble-swipe-hint {
+  display: none;
+}
+
+@media (max-width: 760px) and (orientation: portrait) {
+  .wobble-preview-bar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 10px;
+    padding: 10px;
+  }
+
+  .wobble-preview-actions {
+    grid-column: 1 / -1;
+    width: 100%;
+    margin: 0;
+  }
+
+  .wobble-preview-actions .wobble-fit-button {
+    display: inline-flex;
+    flex: 1;
+  }
+
+  .wobble-preview-actions button[aria-pressed="true"] {
+    background: var(--jiggle-inset);
+    color: var(--jiggle-accent);
+  }
+
+  .wobble-stage.wobble-fit-height {
+    display: flex;
+    height: min(60dvh, 600px);
+    min-width: 0;
+    padding: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+  }
+
+  .wobble-workspace:modal .wobble-preview {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .wobble-workspace:modal .wobble-stage.wobble-fit-height {
+    height: 100%;
+  }
+
+  .wobble-stage.wobble-fit-height canvas:not([hidden]) {
+    flex: none;
+    width: auto;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin-inline: auto;
+    border-radius: 0;
+  }
+
+  .wobble-stage.wobble-pan-mode canvas:not([hidden]) {
+    touch-action: pan-x;
+  }
+
+  .wobble-swipe-hint {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    color: var(--jiggle-muted);
+    font-size: 0.75rem;
   }
 }

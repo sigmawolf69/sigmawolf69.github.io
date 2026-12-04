@@ -43,6 +43,8 @@ This inventory describes the current repository, including the unreleased change
 
 ## Unreleased
 
+- Added a portrait-mode Fit height option on mobile. Jiggle and paint at the expanded size, or use Pan photo to swipe horizontally.
+
 - Added an edge-to-edge Photo Jiggle workspace that preserves the current photo, paint mask, and replay while toggling fullscreen. Controls start hidden in fullscreen and can be opened without leaving the preview.
 
 - A single tap or drag moves all painted regions together, including regions far apart. Soft brush edges still blend the motion into the photo. Replay and export use the same movement.

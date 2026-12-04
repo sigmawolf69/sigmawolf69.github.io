@@ -1,7 +1,32 @@
-import { AudioLines, Download, ImagePlus, Maximize2, Minimize2, Paintbrush, RotateCcw, SlidersHorizontal, Upload } from "lucide-react";
+import { AudioLines, Download, ImagePlus, Maximize2, Minimize2, Paintbrush, RotateCcw, Scaling, SlidersHorizontal, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import "./wobble.css";
+
+const jiggleSounds = Object.values(
+  import.meta.glob<string>("./assets/voice/current/**/*.mp3", {
+    eager: true,
+    import: "default",
+    query: "?url&no-inline",
+  }),
+);
+
+type JiggleSound = { url: string; startFraction: number };
+
+function prepareJiggleSound(audio: HTMLAudioElement, sound: JiggleSound) {
+  audio.preload = "none";
+  audio.src = sound.url;
+  audio.loop = true;
+  // Set a positive initial position even while the browser is loading metadata.
+  audio.currentTime = 1;
+  audio.onloadedmetadata = () => {
+    const duration = audio.duration;
+    if (!Number.isFinite(duration) || duration <= 0) return;
+    const earliest = Math.min(1, duration / 4);
+    const latest = Math.max(earliest, duration - Math.min(5, duration / 2));
+    audio.currentTime = earliest + (latest - earliest) * sound.startFraction;
+  };
+}
 
 type Photo = { src: string; title: string };
 type GalleryPhoto = Photo & { slug: string };
@@ -18,7 +43,7 @@ type Pull = {
 };
 type Point = { x: number; y: number };
 type Pose = { at: number; dx: number; dy: number };
-type Gesture = { poses: Pose[]; release: Pull };
+type Gesture = { poses: Pose[]; release: Pull; sound?: JiggleSound };
 type EngineSettings = {
   area: number; time: number; painting: boolean; preset: MotionPreset;
   strength: number; brushSize: number; erasing: boolean;
@@ -51,6 +76,7 @@ const JIGGLE_TIME_KEY = "photo-jiggle-time";
 const MIN_JIGGLE_TIME = 1;
 const MAX_JIGGLE_TIME = 4;
 const JIGGLE_TIME_STEP = 0.5;
+const JIGGLE_SOUND_TAIL_MS = 1400;
 const MOTION_PRESET_KEY = "photo-jiggle-motion-preset";
 const MOTION_PRESETS = {
   soft: { label: "Soft", stiffness: 190, damping: 22 },
@@ -126,6 +152,7 @@ function attachWobble(
   photo: HTMLImageElement,
   settings: EngineSettings,
   onChange?: (canUndo: boolean, canReplay: boolean, replaying: boolean) => void,
+  soundUrls: readonly string[] = [],
 ) {
   const ctx = canvas.getContext("2d", { alpha: false });
   const texture = document.createElement("canvas");
@@ -169,6 +196,32 @@ function attachWobble(
   let hasPaint = false;
   let frame = 0;
   let lastTime = 0;
+  let jiggleAudio: HTMLAudioElement | undefined;
+  let soundTimer: number | undefined;
+  let lastSound: JiggleSound | undefined;
+
+  function playJiggleSound() {
+    if (!soundUrls.length) return;
+    window.clearTimeout(soundTimer);
+    jiggleAudio ??= new Audio();
+    if (!jiggleAudio.src) {
+      lastSound = {
+        url: soundUrls[Math.floor(Math.random() * soundUrls.length)],
+        startFraction: Math.random(),
+      };
+      prepareJiggleSound(jiggleAudio, lastSound);
+    }
+    void jiggleAudio.play().catch(() => {});
+  }
+
+  function stopJiggleSound() {
+    window.clearTimeout(soundTimer);
+    if (!jiggleAudio?.hasAttribute("src")) return;
+    jiggleAudio.pause();
+    jiggleAudio.onloadedmetadata = null;
+    jiggleAudio.removeAttribute("src");
+    jiggleAudio.load();
+  }
 
   function notify() {
     onChange?.(undoStack.length > 0, !!lastGesture, !!playback);
@@ -338,6 +391,9 @@ function attachWobble(
   }
   function start(event: PointerEvent) {
     if (playback || event.button !== 0 || [...pulls.values()].filter((pull) => pull.held).length >= 4) return;
+    const stage = canvas.parentElement;
+    if (event.pointerType === "touch" && stage?.classList.contains("wobble-pan-mode") &&
+      stage.scrollWidth > stage.clientWidth) return;
     const point = position(event);
     canvas.setPointerCapture(event.pointerId);
     if (settings.painting) {
@@ -349,6 +405,7 @@ function attachWobble(
     }
     if (onChange) gestures.set(event.pointerId, { started: performance.now(), moved: false, poses: [] });
     pulls.set(event.pointerId, { ...point, dx: 0, dy: 0, vx: 0, vy: 0, targetX: 0, targetY: 0, held: true });
+    playJiggleSound();
     canvas.classList.add("is-grabbing");
   }
   function move(event: PointerEvent) {
@@ -389,10 +446,14 @@ function attachWobble(
     pull.vy += pull.dy * 4;
     pull.targetX = pull.targetY = 0;
     if (event.type === "pointerup" && gesture) {
-      lastGesture = { poses: gesture.poses, release: { ...pull } };
+      lastGesture = { poses: gesture.poses, release: { ...pull }, sound: lastSound };
       notify();
     }
-    if (![...pulls.values()].some((active) => active.held)) canvas.classList.remove("is-grabbing");
+    if (event.type === "pointerup" && jiggleAudio?.paused) playJiggleSound();
+    if (![...pulls.values()].some((active) => active.held)) {
+      canvas.classList.remove("is-grabbing");
+      soundTimer = window.setTimeout(stopJiggleSound, JIGGLE_SOUND_TAIL_MS * settings.time);
+    }
     wake();
   }
   canvas.addEventListener("pointerdown", start);
@@ -401,6 +462,7 @@ function attachWobble(
   canvas.addEventListener("pointercancel", release);
   canvas.addEventListener("lostpointercapture", release);
   function dispose() {
+    stopJiggleSound();
     cancelAnimationFrame(frame);
     stopReplay(false);
     canvas.classList.remove("is-grabbing", "is-painting");
@@ -412,7 +474,15 @@ function attachWobble(
   }
   return {
     dispose,
+    exportSound() {
+      const poses = lastGesture?.poses;
+      const dragMs = poses?.length ? poses[poses.length - 1].at - poses[0].at : 0;
+      return lastGesture?.sound
+        ? { ...lastGesture.sound, duration: dragMs + JIGGLE_SOUND_TAIL_MS * settings.time }
+        : undefined;
+    },
     changeTool() {
+      stopJiggleSound();
       pulls.clear();
       strokes.clear();
       gestures.clear();
@@ -443,6 +513,7 @@ function attachWobble(
     },
     replay(loop: boolean, finish: (completed: boolean) => void = () => {}) {
       if (!lastGesture || playback || settings.painting) return false;
+      stopJiggleSound();
       pulls.clear();
       gestures.clear();
       canvas.classList.remove("is-grabbing");
@@ -523,6 +594,9 @@ export default function WobblePage({ galleryPhoto, gallerySelected, galleryPhoto
   const canvas = useRef<HTMLCanvasElement>(null);
   const [file, setFile] = useState<File>();
   const workspace = useRef<HTMLDialogElement>(null);
+  const previewStage = useRef<HTMLDivElement>(null);
+  const [fitHeight, setFitHeight] = useState(false);
+  const [panMode, setPanMode] = useState(false);
   const fullscreenButton = useRef<HTMLButtonElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [inlineControls, setInlineControls] = useState(true);
@@ -562,7 +636,7 @@ export default function WobblePage({ galleryPhoto, gallerySelected, galleryPhoto
       try {
         engine.current = attachWobble(canvas.current, photo, settings.current, (canUndo, canReplay, replaying) => {
           if (active) setActions({ canUndo, canReplay, replaying });
-        });
+        }, jiggleSounds);
         engine.current.changeTool();
         setActions({ canUndo: false, canReplay: false, replaying: false });
         setStatus({ source: sourceKey, state: "ready" });
@@ -601,21 +675,48 @@ export default function WobblePage({ galleryPhoto, gallerySelected, galleryPhoto
       return;
     }
     let stream: MediaStream | undefined;
+    let audioContext: AudioContext | undefined;
+    let exportAudio: HTMLAudioElement | undefined;
+    let audioTimer: number | undefined;
+    const cleanup = () => {
+      window.clearTimeout(audioTimer);
+      if (exportAudio) {
+        exportAudio.pause();
+        exportAudio.onloadedmetadata = null;
+        exportAudio.removeAttribute("src");
+        exportAudio.load();
+      }
+      stream?.getTracks().forEach((track) => track.stop());
+      if (audioContext && audioContext.state !== "closed") void audioContext.close().catch(() => {});
+    };
     try {
       stream = canvas.current.captureStream(30);
+      const sound = engine.current.exportSound();
+      if (sound) {
+        audioContext = new AudioContext();
+        exportAudio = new Audio();
+        prepareJiggleSound(exportAudio, sound);
+        const audioDestination = audioContext.createMediaStreamDestination();
+        audioContext.createMediaElementSource(exportAudio).connect(audioDestination);
+        for (const track of audioDestination.stream.getAudioTracks()) stream.addTrack(track);
+      }
       const recorder = new MediaRecorder(stream);
       const chunks: Blob[] = [];
       let completed = false;
+      let soundFinished = !sound;
+      const stopRecorder = () => {
+        if (recorder.state !== "inactive") recorder.stop();
+      };
       recorder.ondataavailable = (event) => {
         if (event.data.size) chunks.push(event.data);
       };
       recorder.onerror = () => {
-        stream?.getTracks().forEach((track) => track.stop());
+        cleanup();
         setExporting(false);
         setExportStatus("The video couldn’t be recorded.");
       };
       recorder.onstop = () => {
-        stream?.getTracks().forEach((track) => track.stop());
+        cleanup();
         setExporting(false);
         if (!completed || !chunks.length) return;
         const mime = recorder.mimeType || chunks[0].type;
@@ -630,10 +731,28 @@ export default function WobblePage({ galleryPhoto, gallerySelected, galleryPhoto
       setExporting(true);
       if (!engine.current.replay(false, (finished) => {
         completed = finished;
-        if (recorder.state !== "inactive") recorder.stop();
-      })) recorder.stop();
+        if (!finished || soundFinished) stopRecorder();
+      })) {
+        stopRecorder();
+        return;
+      }
+      if (sound && audioContext && exportAudio) {
+        void Promise.all([audioContext.resume(), exportAudio.play()]).then(() => {
+          if (recorder.state === "inactive") return;
+          audioTimer = window.setTimeout(() => {
+            exportAudio?.pause();
+            soundFinished = true;
+            if (completed) stopRecorder();
+          }, sound.duration);
+        }).catch(() => {
+          if (recorder.state === "inactive") return;
+          completed = false;
+          setExportStatus("The sound couldn't be recorded. Try exporting again.");
+          stopRecorder();
+        });
+      }
     } catch (error) {
-      stream?.getTracks().forEach((track) => track.stop());
+      cleanup();
       setExportStatus(error instanceof DOMException && error.name === "SecurityError"
         ? "This gallery image can’t be exported. Choose a photo from your device to export it."
         : "Video export is unavailable in this browser.");
@@ -651,6 +770,15 @@ export default function WobblePage({ galleryPhoto, gallerySelected, galleryPhoto
     setFile(next);
   }
   const ready = !!title && status.source === sourceKey && status.state === "ready";
+
+  useEffect(() => {
+    if (!fitHeight || !ready) return;
+    const frame = requestAnimationFrame(() => {
+      const stage = previewStage.current;
+      if (stage) stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [fitHeight, ready, sourceKey, fullscreen]);
 
   function toggleFullscreen() {
     const dialog = workspace.current;
@@ -720,6 +848,13 @@ export default function WobblePage({ galleryPhoto, gallerySelected, galleryPhoto
             <strong>Preview</strong>
             {title && <span title={title}>{title}</span>}
             <div className="wobble-preview-actions">
+              <Button type="button" variant="outline" className="wobble-fit-button" disabled={!ready}
+                aria-pressed={fitHeight} onClick={() => {
+                  setFitHeight((fit) => !fit);
+                  setPanMode(false);
+                }}>
+                <Scaling aria-hidden="true" /> {fitHeight ? "Fit whole photo" : "Fit height"}
+              </Button>
               <Button type="button" variant="outline" aria-expanded={controlsOpen}
                 aria-controls="jiggle-control-panel"
                 onClick={() => fullscreen
@@ -735,7 +870,7 @@ export default function WobblePage({ galleryPhoto, gallerySelected, galleryPhoto
               </Button>
             </div>
           </div>
-          <div className="wobble-stage">
+          <div ref={previewStage} className={`wobble-stage${fitHeight && ready ? " wobble-fit-height" : ""}${fitHeight && panMode ? " wobble-pan-mode" : ""}`}>
             <canvas ref={canvas} hidden={!ready} role="img" aria-label={title} />
             {!ready && (
               <div className="wobble-empty">
@@ -752,6 +887,15 @@ export default function WobblePage({ galleryPhoto, gallerySelected, galleryPhoto
               </div>
             )}
           </div>
+          {fitHeight && ready && (
+            <div className="wobble-swipe-hint">
+              <span>{panMode ? "Swipe sideways to see the edges." : painting ? "Drag to paint." : "Tap or drag to jiggle."}</span>
+              <Button type="button" variant="outline" aria-pressed={panMode}
+                onClick={() => setPanMode((pan) => !pan)}>
+                {panMode ? "Done panning" : "Pan photo"}
+              </Button>
+            </div>
+          )}
         </section>
         <section id="jiggle-control-panel" className="wobble-panel" hidden={!controlsOpen} aria-labelledby="jiggle-controls">
           <h2 id="jiggle-controls"><SlidersHorizontal aria-hidden="true" /> Motion controls</h2>
