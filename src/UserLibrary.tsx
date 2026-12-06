@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Film, FolderOpen, Heart, Image, LibraryBig, ListPlus, ThumbsDown, ThumbsUp, UserRound, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Clock, Film, FolderOpen, Heart, Image, LibraryBig, ListPlus, ThumbsDown, ThumbsUp, UserRound, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
-  accessLibrary, activityLabel, logActivity, mediaKey, parseBackup, readHistory, removeList, updateItem,
-  type HistoryPage, type SavedMedia, type UserLibrary,
+  accessLibrary, activityLabel, listItems, logActivity, mediaKey, mergeBackup, parseBackup, readHistory,
+  removeList, renameList, reorderListItem, transferListItems, updateItem, watchLaterList, WATCH_LATER_NAME,
+  type HistoryPage, type ReactionPreference, type SavedMedia, type UserLibrary, type UserList,
 } from "./user-library";
 import "./user-library.css";
 
@@ -12,7 +13,7 @@ type LibraryContext = {
   library: UserLibrary | null;
   items: Map<string, UserLibrary["items"][number]>;
   error: string;
-  save: (change: (library: UserLibrary) => UserLibrary, historyMode?: "append" | "replace") => Promise<boolean>;
+  save: (change: (library: UserLibrary) => UserLibrary, historyMode?: "append" | "replace" | "merge") => Promise<boolean>;
   refresh: () => Promise<void>;
 };
 const Context = createContext<LibraryContext | null>(null);
@@ -56,7 +57,7 @@ export function UserLibraryProvider({ children }: { children: ReactNode }) {
 
   const save = useCallback(async (
     change: (library: UserLibrary) => UserLibrary,
-    historyMode: "append" | "replace" = "append",
+    historyMode: "append" | "replace" | "merge" = "append",
   ) => {
     try {
       await accessLibrary(change, historyMode);
@@ -121,6 +122,8 @@ export function SaveMediaActions({ media }: { media: SavedMedia }) {
   const item = items.get(mediaKey(media));
   const { id, kind, title } = media;
   const iconOnly = kind === "video";
+  const laterId = library && watchLaterList(library)?.id;
+  const savedForLater = Boolean(laterId && item?.listIds.includes(laterId));
   const listCount = item?.listIds.length ?? 0;
   const listLabel = listCount ? `Add to list (${listCount})` : "Add to list";
   const [feedback, setFeedback] = useState<"like" | "dislike" | "favorite" | null>(null);
@@ -177,6 +180,21 @@ export function SaveMediaActions({ media }: { media: SavedMedia }) {
             </Button>
           );
         })}
+        {iconOnly && (
+          <Button type="button" size="icon" variant="outline" disabled={!laterId}
+            className="user-reaction-button" data-reaction="watch-later"
+            aria-label={WATCH_LATER_NAME} title={savedForLater ? "Remove from Watch Later" : "Save to Watch Later"}
+            aria-pressed={savedForLater} onClick={() => void save((current) => {
+              const list = watchLaterList(current);
+              if (list) updateItem(current, media, (entry) => {
+                if (entry.listIds.includes(list.id)) entry.listIds = entry.listIds.filter((id) => id !== list.id);
+                else entry.listIds.push(list.id);
+              });
+              return current;
+            })}>
+            <Clock aria-hidden="true" />
+          </Button>
+        )}
         <details className="user-list-picker">
           <summary aria-label={iconOnly ? listLabel : undefined} title={iconOnly ? listLabel : undefined}>
             {iconOnly ? <>
@@ -294,10 +312,11 @@ type UserCardProps = {
   renderLink: (media: SavedMedia, children: ReactNode) => ReactNode;
 };
 
-function MediaCard({ media, group, remove, previewFor, renderLink }: UserCardProps & {
+function MediaCard({ media, group, remove, previewFor, renderLink, controls }: UserCardProps & {
   media: SavedMedia;
   group: string;
   remove: () => void;
+  controls?: ReactNode;
 }) {
   const { kind, image } = previewFor(media);
   const Icon = kind === "video" ? Film : Image;
@@ -318,7 +337,135 @@ function MediaCard({ media, group, remove, previewFor, renderLink }: UserCardPro
         aria-label={`Remove ${media.title} from ${group}`} title={`Remove from ${group}`} onClick={remove}>
         <X aria-hidden="true" />
       </Button>
+      {controls && <div className="user-card-list-controls">{controls}</div>}
     </li>
+  );
+}
+
+function ManagedList({ library, list, cardProps }: {
+  library: UserLibrary;
+  list: UserList;
+  cardProps: UserCardProps;
+}) {
+  const { save } = useUserLibrary();
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [targetId, setTargetId] = useState("");
+  const [newName, setNewName] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const entries = listItems(library, list);
+  const selectedKeys = new Set(entries.map(({ media }) => mediaKey(media)).filter((key) => selected.has(key)));
+  const builtIn = watchLaterList(library)?.id === list.id;
+  const targets = library.lists.filter(({ id }) => id !== list.id);
+  const canTransfer = selectedKeys.size > 0 && targets.some(({ id }) => id === targetId) && !busy;
+
+  async function transfer(move: boolean) {
+    setBusy(true);
+    const saved = await save((current) => {
+      transferListItems(current, list.id, targetId, selectedKeys, move);
+      return current;
+    });
+    if (saved) setSelected(new Set());
+    setBusy(false);
+  }
+
+  return (
+    <details className="user-saved-list">
+      <summary>
+        {builtIn ? <Clock aria-hidden="true" /> : <FolderOpen aria-hidden="true" />}{" "}
+        <span>{builtIn ? WATCH_LATER_NAME : list.name}</span>{" "}
+        <small>{entries.length} {entries.length === 1 ? "item" : "items"}</small>
+      </summary>
+      {!builtIn && (
+        <div className="user-list-toolbar">
+          {newName === null ? (
+            <Button type="button" variant="outline" size="sm" onClick={() => setNewName(list.name)}>Rename list</Button>
+          ) : (
+            <form className="user-list-form" onSubmit={async (event) => {
+              event.preventDefault();
+              setBusy(true);
+              const saved = await save((current) => {
+                renameList(current, list.id, newName);
+                return current;
+              });
+              if (saved) setNewName(null);
+              setBusy(false);
+            }}>
+              <Input value={newName} maxLength={80} required aria-label="List name"
+                onChange={(event) => setNewName(event.currentTarget.value)} />
+              <Button type="submit" size="sm" disabled={busy || !newName.trim()}>Save name</Button>
+              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setNewName(null)}>Cancel</Button>
+            </form>
+          )}
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => {
+            if (window.confirm(`Delete the list "${list.name}"?`)) void save((current) => {
+              removeList(current, list.id);
+              return current;
+            });
+          }}>Delete list</Button>
+        </div>
+      )}
+      {entries.length === 0 ? <p>This list is empty.</p> : (
+        <>
+          {targets.length > 0 && (
+            <div className="user-list-toolbar" role="group" aria-label="Bulk list actions">
+              <Button type="button" variant="outline" size="sm" onClick={() => {
+                setSelected(selectedKeys.size === entries.length
+                  ? new Set() : new Set(entries.map(({ media }) => mediaKey(media))));
+              }}>{selectedKeys.size === entries.length ? "Deselect all" : "Select all"}</Button>
+              <span aria-live="polite">{selectedKeys.size} selected</span>
+              <select aria-label="Destination list" value={targetId} onChange={(event) => setTargetId(event.currentTarget.value)}>
+                <option value="">Choose a list</option>
+                {targets.map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}
+              </select>
+              <Button type="button" variant="outline" size="sm" disabled={!canTransfer} onClick={() => void transfer(false)}>Copy</Button>
+              <Button type="button" size="sm" disabled={!canTransfer} onClick={() => void transfer(true)}>Move</Button>
+            </div>
+          )}
+          <ul className="user-card-grid">
+            {entries.map(({ media }, index) => {
+              const key = mediaKey(media);
+              return (
+                <MediaCard {...cardProps} key={key} media={media} group={list.name}
+                  remove={() => void save((current) => {
+                    updateItem(current, media, (item) => {
+                      item.listIds = item.listIds.filter((id) => id !== list.id);
+                    });
+                    return current;
+                  })}
+                  controls={<>
+                    {targets.length > 0 && (
+                      <input type="checkbox" aria-label={`Select ${media.title}`} checked={selectedKeys.has(key)}
+                        onChange={(event) => {
+                          const checked = event.currentTarget.checked;
+                          setSelected((previous) => {
+                            const next = new Set(previous);
+                            if (checked) next.add(key);
+                            else next.delete(key);
+                            return next;
+                          });
+                        }} />
+                    )}
+                    {([-1, 1] as const).map((offset) => {
+                      const Icon = offset === -1 ? ArrowUp : ArrowDown;
+                      const direction = offset === -1 ? "up" : "down";
+                      return (
+                        <Button key={offset} type="button" size="icon-sm" variant="ghost"
+                          aria-label={`Move ${media.title} ${direction}`}
+                          disabled={index + offset < 0 || index + offset >= entries.length}
+                          onClick={() => void save((current) => {
+                            reorderListItem(current, list.id, key, offset);
+                            return current;
+                          })}><Icon aria-hidden="true" /></Button>
+                      );
+                    })}
+                  </>}
+                />
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </details>
   );
 }
 
@@ -335,6 +482,10 @@ export function UserPage(cardProps: UserCardProps) {
   const [importError, setImportError] = useState("");
   const [status, setStatus] = useState("");
   const [restoring, setRestoring] = useState(false);
+  const [reactionPreference, setReactionPreference] = useState<ReactionPreference>("local");
+  const [replaceBackup, setReplaceBackup] = useState(false);
+  const mergePreview = useMemo(() => library && pendingBackup
+    ? mergeBackup(library, pendingBackup, "local") : null, [library, pendingBackup]);
   const fileSequence = useRef(0);
 
   async function downloadBackup() {
@@ -358,6 +509,8 @@ export function UserPage(cardProps: UserCardProps) {
   async function chooseBackup(file: File) {
     const sequence = ++fileSequence.current;
     setPendingBackup(null);
+    setReactionPreference("local");
+    setReplaceBackup(false);
     setImportError("");
     setStatus("");
     try {
@@ -426,32 +579,9 @@ export function UserPage(cardProps: UserCardProps) {
               makeList(current, name);
               return current;
             })} />
-            {library.lists.map((list) => {
-              const entries = library.items.filter((item) => item.listIds.includes(list.id));
-              return (
-                <details className="user-saved-list" key={list.id}>
-                  <summary><FolderOpen aria-hidden="true" /> <span>{list.name}</span> <small>{entries.length} {entries.length === 1 ? "item" : "items"}</small></summary>
-                  {entries.length === 0 && <p>This list is empty.</p>}
-                  {entries.length > 0 && <ul className="user-card-grid">
-                    {entries.map(({ media }) => (
-                      <MediaCard {...cardProps} key={mediaKey(media)} media={media}
-                        group={list.name} remove={() => void save((current) => {
-                          updateItem(current, media, (item) => {
-                            item.listIds = item.listIds.filter((id) => id !== list.id);
-                          });
-                          return current;
-                        })} />
-                    ))}
-                  </ul>}
-                  <Button type="button" variant="outline" size="sm" onClick={() => {
-                    if (window.confirm(`Delete the list “${list.name}”?`)) void save((current) => {
-                      removeList(current, list.id);
-                      return current;
-                    });
-                  }}>Delete list</Button>
-                </details>
-              );
-            })}
+            {library.lists.map((list) => (
+              <ManagedList key={list.id} library={library} list={list} cardProps={cardProps} />
+            ))}
           </section>
           <ActivityHistory library={library} clear={() => void save((current) => current, "replace")} />
         </>
@@ -461,7 +591,7 @@ export function UserPage(cardProps: UserCardProps) {
         <div className="user-backup-controls">
           <Button type="button" variant="outline" disabled={!library} onClick={downloadBackup}>Download JSON backup</Button>
           <label className="user-backup-input">
-            Choose a backup to restore
+            Choose a backup to import
             <Input type="file" accept=".json,application/json" disabled={restoring} onChange={(event) => {
               const file = event.currentTarget.files?.[0];
               event.currentTarget.value = "";
@@ -469,18 +599,55 @@ export function UserPage(cardProps: UserCardProps) {
             }} />
           </label>
         </div>
-        {pendingBackup && (
-          <div className="user-restore">
-            <p>This backup has {pendingBackup.items.length} saved items and {pendingBackup.lists.length} lists, plus {pendingBackup.history.length} activity entries. Restoring it replaces the library in this browser.</p>
-            <Button type="button" disabled={restoring} onClick={async () => {
-              setRestoring(true);
-              if (await save(() => pendingBackup, "replace")) {
-                setPendingBackup(null);
-                setStatus("Backup restored.");
-              }
-              setRestoring(false);
-            }}>Replace library</Button>
-            <Button type="button" variant="outline" disabled={restoring} onClick={() => setPendingBackup(null)}>Cancel</Button>
+        {pendingBackup && mergePreview && (
+          <div className="user-merge-preview">
+            <h3>Import preview</h3>
+            <p>Merging adds {mergePreview.addedItems.length} saved items, {mergePreview.addedLists.length} lists,{" "}
+              {mergePreview.addedFavorites} favorites, {mergePreview.addedReactions} reactions, and{" "}
+              {mergePreview.addedMemberships} list memberships. Up to {pendingBackup.history.length} history entries can be imported.
+              Duplicate activity entries are skipped.</p>
+            {(mergePreview.addedLists.length > 0 || mergePreview.addedItems.length > 0) && (
+              <details>
+                <summary>View new lists and items</summary>
+                <ul className="user-import-items">
+                  {mergePreview.addedLists.map((name, index) => <li key={`list-${index}`}>List · {name}</li>)}
+                  {mergePreview.addedItems.map((title, index) => <li key={`media-${index}`}>{title}</li>)}
+                </ul>
+              </details>
+            )}
+            {mergePreview.conflicts.length > 0 && (
+              <fieldset className="user-merge-conflicts">
+                <legend>Resolve {mergePreview.conflicts.length} reaction {mergePreview.conflicts.length === 1 ? "conflict" : "conflicts"}</legend>
+                <label><input type="radio" name="reaction-preference" checked={reactionPreference === "local"}
+                  onChange={() => setReactionPreference("local")} /> Keep this browser’s reactions</label>
+                <label><input type="radio" name="reaction-preference" checked={reactionPreference === "backup"}
+                  onChange={() => setReactionPreference("backup")} /> Use reactions from the backup</label>
+                <ul className="user-import-items">
+                  {mergePreview.conflicts.map((conflict) => (
+                    <li key={conflict.key}><strong>{conflict.title}</strong> · This browser: {conflict.local} · Backup: {conflict.backup}</li>
+                  ))}
+                </ul>
+              </fieldset>
+            )}
+            {replaceBackup && <p role="alert">Replacing removes the current library and activity history before restoring the backup.</p>}
+            <div className="user-list-toolbar">
+              <Button type="button" disabled={restoring} onClick={async () => {
+                setRestoring(true);
+                const saved = replaceBackup
+                  ? await save(() => pendingBackup, "replace")
+                  : await save((current) => mergeBackup(current, pendingBackup, reactionPreference).result, "merge");
+                if (saved) {
+                  setPendingBackup(null);
+                  setStatus(replaceBackup ? "Backup restored." : "Backup merged.");
+                }
+                setRestoring(false);
+              }}>{replaceBackup ? "Confirm replacement" : "Merge backup"}</Button>
+              <Button type="button" variant="outline" disabled={restoring}
+                onClick={() => setReplaceBackup((previous) => !previous)}>
+                {replaceBackup ? "Back to merge" : "Replace instead"}
+              </Button>
+              <Button type="button" variant="ghost" disabled={restoring} onClick={() => setPendingBackup(null)}>Cancel</Button>
+            </div>
           </div>
         )}
         {importError && <p role="alert">{importError}</p>}

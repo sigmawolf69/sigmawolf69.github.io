@@ -489,3 +489,72 @@
   outline: 2px solid var(--ring);
   outline-offset: 3px;
 }
+
+.user-list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-block: 12px;
+}
+.user-list-toolbar > span {
+  color: var(--muted-foreground);
+  font-size: 0.85rem;
+}
+.user-list-toolbar select {
+  max-width: 100%;
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--foreground);
+}
+.user-saved-list .user-media-card {
+  display: flex;
+  flex-direction: column;
+}
+.user-saved-list .user-media-card > a {
+  flex: 1;
+  height: auto;
+}
+.user-card-list-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 4px 6px;
+  border-top: 1px solid var(--border);
+}
+.user-card-list-controls > input {
+  width: 16px;
+  height: 16px;
+  margin: 0 auto 0 4px;
+  accent-color: var(--library-accent);
+}
+.user-merge-preview {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--background);
+}
+.user-merge-preview h3 {
+  margin-top: 0;
+}
+.user-merge-preview summary {
+  cursor: pointer;
+}
+.user-merge-conflicts {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 12px 0 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.user-import-items {
+  max-height: 180px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
