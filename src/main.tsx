@@ -35,6 +35,7 @@ import {
   Pause,
   Play,
   Sun,
+  UserRound,
   Volume2,
   VolumeX,
   X,
@@ -64,6 +65,8 @@ import {
 } from "@/effects-config";
 import siteContent from "@/site-content.json";
 import adsConfig from "@/ads-config.json";
+import { SaveMediaActions, UserLibraryProvider, UserPage, useSavedGallery } from "./UserLibrary";
+import { gallerySource } from "./user-library";
 
 const BlurShield = lazy(() => import("@/features/blurshield/BlurShield"));
 const WobblePage = lazy(() => import("./WobblePage"));
@@ -280,6 +283,12 @@ const GALLERY_MANIFEST_URL = (
   ).trim(),
   GALLERY_CACHE_KEY = "remote-gallery-manifest-v2";
 const PATREON_URL = siteContent.links.patreon;
+const galleryMediaOrigin = new URL(siteContent.links.photoManifest).origin;
+
+function trustedSavedGallerySource(value: unknown) {
+  const source = gallerySource(value);
+  if (source && [location.origin, galleryMediaOrigin].includes(new URL(source).origin)) return source;
+}
 function useGalleryImages() {
   const [images, setImages] = useState<GalleryImage[]>(() => {
     try {
@@ -1243,6 +1252,11 @@ function Header({
           >
             {open ? <X /> : <MenuIcon />}
           </Button>
+          <Link href="/user" navigate={go}
+            className={active("/user") ? "header-user-link active" : "header-user-link"}>
+            <UserRound aria-hidden="true" />
+            <span className="sr-only">User</span>
+          </Link>
         </div>
       </motion.header>
       {open && (
@@ -1285,6 +1299,9 @@ function Seo({ route }: { route: Route }) {
       title = "BlurShield — Free private photo blur and redaction tool";
       description =
         "Blur, pixelate, or cover sensitive areas in photos privately in your browser. Batch edit images and download them without uploading files.";
+    } else if (route.path === "/user") {
+      title = "Your library - Titties";
+      description = "Manage your browser-local likes, dislikes, favorites, lists, and backups.";
     } else if (route.path === "/jiggle") {
       title = "Photo Jiggle - Interactive image effect";
       description = "Pull and stretch a photo, then watch it spring back. Open a gallery image or choose a photo from your device.";
@@ -1971,7 +1988,7 @@ function ImagePage({
       navigate(`/image/${encodeURIComponent(item.slug)}`);
   useEffect(() => {
     const keyboard = (event: KeyboardEvent) => {
-      if ((event.target as HTMLElement).closest("button, input, video")) return;
+      if ((event.target as HTMLElement).closest("button, input, video, summary")) return;
       if (event.key === "ArrowLeft" && previous) go(previous);
       if (event.key === "ArrowRight" && next) go(next);
       if (event.key === "Escape") navigate("/images");
@@ -2036,6 +2053,10 @@ function ImagePage({
             </Button>
           </div>
         </div>
+        <SaveMediaActions key={image.slug} media={{
+          kind: "gallery", id: image.slug, title: image.title || image.slug,
+          gallery: { src: image.src, type: image.type },
+        }} />
       </div>
     </main>
   );
@@ -2506,6 +2527,8 @@ function Watch({
           <div className="video-description">
             {video.description || siteContent.watch.missingDescription}
           </div>
+          <SaveMediaActions key={video.id || video.slug}
+            media={{ kind: "video", id: video.id || video.slug, title: video.title || video.slug }} />
         </div>
         <div className="badges">
           <Button asChild variant="secondary" size="sm">
@@ -2594,6 +2617,11 @@ function App() {
   const [route, navigate] = useRoute(),
     reduced = useReducedMotion(),
     galleryImages = useGalleryImages();
+  const gallerySlug = route.path.startsWith("/image/") ? decodeURIComponent(route.path.slice(7)) : "";
+  const savedGallery = useSavedGallery(gallerySlug);
+  const randomVideo = useMemo(() => route.path === "/random"
+    ? videos[Math.floor(Math.random() * videos.length)]
+    : undefined, [route]);
   const { photos, failed: photosFailed } = useAllPhotos(
     route.path === "/images" || route.path.startsWith("/image/") ||
       route.path === "/jiggle",
@@ -2622,12 +2650,33 @@ function App() {
   else if (route.path === "/brands")
     page = <Directory kind="brands" navigate={navigate} />;
   else if (route.path === "/random")
-    page = videos.length ? (
+    page = randomVideo ? (
       <Watch
-        video={videos[Math.floor(Math.random() * videos.length)]}
+        video={randomVideo}
         navigate={navigate}
       />
     ) : null;
+  else if (route.path === "/user")
+    page = <UserPage
+      previewFor={(media) => {
+        if (media.kind === "video") {
+          const video = videos.find((item) => item.id === media.id || item.slug === media.id);
+          return { kind: "video", image: mediaUrl(video?.cover || video?.thumb || video?.backdrop) };
+        }
+        const item = galleryImages.find(({ slug }) => slug === media.id)
+          ?? localGalleryImages.find(({ slug }) => slug === media.id);
+        const kind = item?.type ?? media.gallery?.type ?? "image";
+        return {
+          kind,
+          image: kind === "image" ? item?.src ?? trustedSavedGallerySource(media.gallery?.src) : undefined,
+        };
+      }}
+      renderLink={(media, children) => (
+        <Link href={`/${media.kind === "video" ? "video" : "image"}/${encodeURIComponent(media.id)}`}
+          navigate={navigate}>
+          {children}
+        </Link>
+      )} />;
   else if (route.path === "/images")
     page = (
       <ImagesPage
@@ -2655,11 +2704,17 @@ function App() {
     );
   }
   else if (route.path.startsWith("/image/")) {
-    const slug = decodeURIComponent(route.path.slice(7)),
-      fullPhoto = photos?.find((item) => item.slug === slug),
-      image = fullPhoto ?? galleryImages.find((item) => item.slug === slug);
+    const fullPhoto = photos?.find((item) => item.slug === gallerySlug);
+    const galleryMatch = galleryImages.find((item) => item.slug === gallerySlug);
+    const source = savedGallery?.gallery;
+    const src = trustedSavedGallerySource(source?.src);
+    const image = fullPhoto ?? galleryMatch
+      ?? localGalleryImages.find((item) => item.slug === gallerySlug)
+      ?? (savedGallery && source && src ? {
+        slug: gallerySlug, title: savedGallery.title, src, type: source.type,
+      } : undefined);
     page = image ? (
-      <ImagePage image={image} images={fullPhoto && photos ? photos : galleryImages} navigate={navigate} />
+      <ImagePage image={image} images={fullPhoto && photos ? photos : galleryMatch ? galleryImages : [image]} navigate={navigate} />
     ) : !photos && !photosFailed ? (
       <main className="content" role="status">Loading photo…</main>
     ) : (
@@ -2725,7 +2780,7 @@ function App() {
       </motion.footer>
       <Ads
         key={adRouteKey}
-        disabled={route.noAds}
+        disabled={route.noAds || route.path === "/user"}
         routeKey={adRouteKey}
         routePath={route.path}
       />
@@ -2739,6 +2794,8 @@ const root = document.getElementById("root");
 if (!root) throw new Error("Root element was not found");
 createRoot(root).render(
   <ErrorBoundary>
-    <App />
+    <UserLibraryProvider>
+      <App />
+    </UserLibraryProvider>
   </ErrorBoundary>,
 );
