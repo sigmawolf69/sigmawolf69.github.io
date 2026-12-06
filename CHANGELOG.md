@@ -12,6 +12,13 @@ This inventory describes the current repository, including the unreleased change
 - Embedded video playback with fullscreen and picture-in-picture permissions where supported, plus episode details, descriptions, views, linked tags and brands, related episodes, and discovery carousels.
 - Remote video catalog with IndexedDB caching and a bundled deployment fallback.
 
+### Personal library
+
+- The profile icon stays visible in the desktop and mobile header and opens `/user`, where saved items appear as thumbnail cards.
+- Videos and gallery items support likes, dislikes, favorites, and custom lists. Rename custom lists, reorder their items, or move and copy multiple selections. The clock icon on video pages toggles the built-in Watch Later list.
+- IndexedDB stores library data in the current browser. Activity history groups entries by local date and loads 50 at a time in a scrollable panel.
+- JSON backups include the full activity history and list order. Preview and merge a backup with either reaction preference, or confirm a full replacement.
+
 ### Photos and Photo Jiggle
 
 - Rotating home gallery and a randomized Photos collection with a Load more button. The full inventory loads through the gallery Worker, with manifest and legacy-feed fallbacks.
@@ -57,6 +64,11 @@ This inventory describes the current repository, including the unreleased change
 - Added the Photos tab and a gallery picker in Photo Jiggle. The Photos tab uses the full Worker feed, while the home carousel uses the rotating selection. The sitemap includes both Photos and Photo Jiggle.
 - Updated the gallery Worker to inventory nested files in both gallery folders and publish a separate random selection of up to 40 images every four hours.
 - Enlarged mobile tap targets, switched gallery arrows to SVG icons, and added a native fullscreen fallback for gallery video.
+
+## December 2026
+
+- Added the browser-local User library, accessible from the profile icon on desktop and mobile. Added saved media cards, animated reaction controls, and activity history with one IndexedDB record per event. Existing activity migrates to the new store automatically. (`0c4eedc`)
+- Added one-tap Watch Later, custom list renaming and ordering, and bulk move and copy. Added JSON merge previews and a choice between this browser's reactions and the backup's for conflicts. Repeated merges skip duplicate activity entries. (`869538d`)
 
 ## November 2026
 
