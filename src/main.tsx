@@ -30,6 +30,14 @@ import {
   ChevronRight,
   ChevronsUpDown,
   Maximize2,
+  House,
+  Search,
+  Layers,
+  Clapperboard,
+  Shuffle,
+  Images,
+  Scan,
+  Waves,
   Menu as MenuIcon,
   Moon,
   Pause,
@@ -62,7 +70,7 @@ import {
   videoStartSoundFiles,
   videoStartSounds,
 } from "@/effects-config";
-import siteContent from "@/site-content.json";
+import productionContent from "@/site-content.json";
 import adsConfig from "@/ads-config.json";
 
 const BlurShield = lazy(() => import("@/features/blurshield/BlurShield"));
@@ -77,10 +85,15 @@ declare global {
   }
 }
 
+const demo = import.meta.env.DEV && import.meta.env.MODE === "ui-demo"
+  ? await import("./demo/fixtures")
+  : undefined;
+const siteContent = demo?.demoContent ?? productionContent;
+
 const savedTheme = localStorage.getItem("theme");
 const initialDark = savedTheme
   ? savedTheme === "dark"
-  : window.matchMedia("(prefers-color-scheme: dark)").matches;
+  : Boolean(demo) || window.matchMedia("(prefers-color-scheme: dark)").matches;
 document.documentElement.classList.toggle("dark", initialDark);
 
 type Video = {
@@ -226,7 +239,7 @@ async function loadCatalog(): Promise<Catalog> {
 
 let catalog: Catalog;
 try {
-  catalog = await loadCatalog();
+  catalog = demo?.demoCatalog ?? await loadCatalog();
 } catch (reason) {
   const message =
     reason instanceof Error ? reason.message : "Unknown catalog error";
@@ -241,7 +254,7 @@ const MEDIA_ORIGIN = (
 ).replace(/\/$/, "");
 const mediaUrl = (value?: string) => {
   if (!value) return "";
-  if (/^(?:https?:|data:|blob:)/i.test(value)) return value;
+  if (demo || /^(?:https?:|data:|blob:)/i.test(value)) return value;
   return new URL(
     value.startsWith("/") ? value : `/${value}`,
     `${MEDIA_ORIGIN}/`,
@@ -282,6 +295,7 @@ const GALLERY_MANIFEST_URL = (
 const PATREON_URL = siteContent.links.patreon;
 function useGalleryImages() {
   const [images, setImages] = useState<GalleryImage[]>(() => {
+    if (demo) return demo.demoGallery;
     try {
       const cached = JSON.parse(
         localStorage.getItem(GALLERY_CACHE_KEY) || "null",
@@ -292,7 +306,7 @@ function useGalleryImages() {
     }
   });
   useEffect(() => {
-    if (!GALLERY_MANIFEST_URL) return;
+    if (demo || !GALLERY_MANIFEST_URL) return;
     const controller = new AbortController();
     fetch(GALLERY_MANIFEST_URL, { cache: "default", signal: controller.signal })
       .then((response) => {
@@ -368,7 +382,7 @@ async function loadAllPhotos(signal: AbortSignal): Promise<PhotoFeedEntry[]> {
 }
 
 function useAllPhotos(enabled: boolean) {
-  const [photos, setPhotos] = useState<GalleryImage[]>();
+  const [photos, setPhotos] = useState<GalleryImage[] | undefined>(demo?.demoGallery);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -954,12 +968,14 @@ function Link({
   navigate,
   className,
   style,
+  current,
   children,
 }: {
   href: string;
   navigate: (href: string) => void;
   className?: string;
   style?: React.CSSProperties;
+  current?: boolean;
   children: React.ReactNode;
 }) {
   const noAds =
@@ -973,6 +989,7 @@ function Link({
       href={target}
       className={className}
       style={style}
+      aria-current={current ? "page" : undefined}
       onClick={(e) => {
         if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
           e.preventDefault();
@@ -1168,6 +1185,17 @@ function FilterCombobox({
   );
 }
 
+const navigationIcons: Record<string, typeof House> = {
+  "/": House,
+  "/search": Search,
+  "/categories": Layers,
+  "/brands": Clapperboard,
+  "/random": Shuffle,
+  "/images": Images,
+  "/blurshield": Scan,
+  "/jiggle": Waves,
+};
+
 function Header({
   route,
   navigate,
@@ -1212,16 +1240,22 @@ function Header({
               <X />
             </Button>
           </div>
-          {siteContent.navigation.items.map((item) => (
-            <Link
-              key={item.path}
-              href={item.path}
-              navigate={go}
-              className={active(item.path) ? "active" : ""}
-            >
-              {item.label}
-            </Link>
-          ))}
+          {siteContent.navigation.items.map((item) => {
+            const Icon = navigationIcons[item.path];
+            const isCurrent = active(item.path);
+            return (
+              <Link
+                key={item.path}
+                href={item.path}
+                navigate={go}
+                className={isCurrent ? "active" : undefined}
+                current={isCurrent}
+              >
+                {Icon && <Icon size={16} aria-hidden="true" />}
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
         </nav>
         <LiveSearch
           compact
@@ -1499,7 +1533,7 @@ function VideoCard({
         >
           {video.brand}
         </Link>
-        <span>· EP {video.ep ?? "—"}</span>
+        {video.ep != null && <span>· EP {video.ep}</span>}
       </span>
     </MotionCard>
   );
@@ -2099,15 +2133,13 @@ function Home({
   );
   const peak = useMemo(
     () =>
-      videos.length
-        ? videos[Math.floor(Math.random() * videos.length)]
-        : undefined,
+      demo ? videos[0] : videos[Math.floor(Math.random() * videos.length)],
     [],
   );
   return (
     <main className="home">
       <section className="welcome">
-        <p>{siteContent.home.eyebrow}</p>
+        {siteContent.home.eyebrow && <p>{siteContent.home.eyebrow}</p>}
         <h1>{siteContent.home.heading}</h1>
       </section>
       {peak && (
@@ -2134,7 +2166,7 @@ function Home({
                 `${peak.title} episode ${peak.ep}, available in ${peak.quality}.`}
             </div>
             <Link href={`/video/${peak.slug}`} navigate={navigate}>
-              {siteContent.home.watchButton}
+              <Play size={16} aria-hidden="true" /> {siteContent.home.watchButton}
             </Link>
           </div>
           <VideoCard video={peak} navigate={navigate} />
@@ -2694,8 +2726,12 @@ function App() {
     routeKey = `${route.noAds ? "noads:" : ""}${adRouteKey}`;
   return (
     <div className="app">
-      <Seo route={route} />
-      <Analytics route={route} />
+      {!demo && (
+        <>
+          <Seo route={route} />
+          <Analytics route={route} />
+        </>
+      )}
       <Header route={route} navigate={navigate} />
       <AnimatePresence mode="wait">
         <motion.div
@@ -2723,15 +2759,19 @@ function App() {
         <p>{siteContent.footer.message}</p>
         <span>© {new Date().getFullYear()}</span>
       </motion.footer>
-      <Ads
-        key={adRouteKey}
-        disabled={route.noAds}
-        routeKey={adRouteKey}
-        routePath={route.path}
-      />
-      <ClickEffects />
-      <InactivityMascot />
-      <EdgePeekCharacter />
+      {!demo && (
+        <>
+          <Ads
+            key={adRouteKey}
+            disabled={route.noAds}
+            routeKey={adRouteKey}
+            routePath={route.path}
+          />
+          <ClickEffects />
+          <InactivityMascot />
+          <EdgePeekCharacter />
+        </>
+      )}
     </div>
   );
 }

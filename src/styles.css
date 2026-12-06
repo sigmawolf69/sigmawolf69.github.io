@@ -3524,3 +3524,221 @@ footer {
     transform: translateY(-50%) !important;
   }
 }
+
+/* Liquid-glass surfaces */
+:root {
+  --glass-blue: #005dc5;
+  --lens-rim: rgb(255 255 255 / 85%);
+  --lens-shadow: 0 8px 24px rgb(25 52 81 / 10%), inset 0 1px var(--lens-rim);
+  --ambient-a: rgb(42 133 240 / 10%);
+  --ambient-b: rgb(32 115 221 / 8%);
+}
+
+.dark {
+  --glass-blue: #65b9ff;
+  --lens-rim: rgb(255 255 255 / 20%);
+  --lens-shadow: 0 10px 30px rgb(0 0 0 / 28%), inset 0 1px var(--lens-rim);
+  --glass: rgb(23 27 34 / 65%);
+  --glass-strong: rgb(28 34 43 / 82%);
+  --ambient-a: rgb(24 81 133 / 16%);
+  --ambient-b: rgb(26 77 128 / 12%);
+}
+
+.app {
+  font-family: "Geist Variable", system-ui, sans-serif;
+}
+
+.app :is(h1, h2, h3) {
+  text-wrap: balance;
+}
+
+.app p {
+  text-wrap: pretty;
+}
+
+.app :is(.duration, .card-meta, .gallery-video-time) {
+  font-variant-numeric: tabular-nums;
+}
+
+.header {
+  width: min(1500px, calc(100% - 24px));
+  top: max(10px, env(safe-area-inset-top));
+  margin-inline: auto;
+  border-radius: 26px !important;
+  background: var(--glass) !important;
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  box-shadow: var(--lens-shadow) !important;
+}
+
+.header::before {
+  content: none;
+}
+
+.app .brand-mark {
+  border: 1px solid var(--glass-border);
+  background: color-mix(in srgb, var(--glass-blue) 15%, var(--glass-strong));
+  color: var(--glass-blue);
+  box-shadow: inset 0 1px var(--lens-rim);
+}
+
+.header .brand-copy strong {
+  font: 680 20px/1 "Geist Variable", system-ui, sans-serif;
+}
+
+.header .nav > a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.header .nav > a.active {
+  color: var(--glass-blue) !important;
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+  box-shadow: inset 0 1px var(--lens-rim);
+}
+
+.header .search,
+.header .theme-toggle,
+.header .menu,
+.carousel-heading button,
+.app .section-link {
+  border-radius: 999px !important;
+}
+
+.header > .search {
+  min-width: 0;
+  background: var(--glass) !important;
+}
+
+.app .welcome h1,
+.app .search-title h1 {
+  font: 650 clamp(2rem, 4vw, 3.25rem)/1.05 "Geist Variable", system-ui, sans-serif;
+}
+
+.app .peak {
+  min-height: 350px;
+  padding: clamp(24px, 4vw, 56px);
+  border-radius: 30px !important;
+  color: #fff;
+}
+
+.peak-backdrop {
+  inset: 0;
+  filter: saturate(1.12);
+  opacity: 1;
+  transform: none;
+}
+
+.app .peak::after {
+  background: linear-gradient(90deg, rgb(5 12 21 / 90%), rgb(5 12 21 / 45%) 60%, rgb(5 12 21 / 14%));
+}
+
+.app .brand-link {
+  color: var(--glass-blue);
+}
+
+.app .peak h2 {
+  font: 670 clamp(2.25rem, 5.5vw, 4.75rem)/0.99 "Geist Variable", system-ui, sans-serif;
+  color: white;
+}
+
+.app .peak > div > :is(span, .peak-brand) {
+  color: #e1ecf9;
+}
+
+.app .peak > div > .video-description {
+  max-width: 430px;
+  height: auto;
+  max-height: 112px;
+  padding: 0;
+  color: #edf4fa;
+  background: transparent !important;
+  box-shadow: none;
+  border: 0;
+}
+
+.app .peak > div > .video-description + a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border-radius: 999px;
+  background: rgb(217 237 255 / 20%) !important;
+  border-color: rgb(255 255 255 / 32%) !important;
+  color: #fff !important;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 20%), inset 0 1px rgb(255 255 255 / 25%) !important;
+  backdrop-filter: blur(14px) saturate(170%);
+  -webkit-backdrop-filter: blur(14px) saturate(170%);
+}
+
+.app .peak > div > .video-description + a:hover {
+  background: rgb(217 237 255 / 34%) !important;
+}
+
+.app .peak > .video-card.video-card-inner {
+  background: var(--glass-strong) !important;
+}
+
+.app :is(.home-section, .search-title, .search-filters, .search-layout, .watch-info, .directory-grid, footer) {
+  border-radius: 24px !important;
+  box-shadow: var(--lens-shadow) !important;
+}
+
+.app :is(.carousel-heading h2, .watch-copy h1) {
+  font-family: "Geist Variable", system-ui, sans-serif;
+}
+
+@media (min-width: 761px) {
+  .app .peak .poster {
+    width: 100%;
+    height: 178px;
+    aspect-ratio: auto;
+  }
+
+  .header .brand {
+    min-width: 0;
+    flex-shrink: 0;
+  }
+
+  .header .nav {
+    height: 54px;
+    padding: 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--foreground) 5%, transparent);
+    box-shadow: inset 0 1px var(--lens-rim);
+  }
+
+  .header .nav > a {
+    min-width: 52px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px clamp(6px, .9vw, 15px);
+    border-radius: 999px !important;
+    font-size: 11px !important;
+    line-height: 1 !important;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1020px) {
+  .header .nav > a {
+    min-width: 0;
+    padding-inline: 7px;
+  }
+
+  .header .brand-copy small {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .app .peak {
+    padding: 24px 20px;
+    border-radius: 24px !important;
+  }
+
+  .peak-backdrop {
+    background-position: 58% center;
+  }
+}
